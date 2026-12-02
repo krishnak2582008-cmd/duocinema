@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="cyber">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05050A">
+<title>DuoCinema — Private Watch &amp; Listen Party</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = { theme: { extend: { fontFamily: { sans: ['Plus Jakarta Sans','system-ui','sans-serif'], mono: ['JetBrains Mono','monospace'] } } } };
+</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://www.youtube.com/iframe_api"></script>
+<style>
+  :root, [data-theme="cyber"] {
+    --bg-base:#05050A; --accent:#A855F7; --accent2:#06B6D4;
+    --accent-glow:rgba(168,85,247,.55); --accent2-glow:rgba(6,182,212,.45);
+    --glass:rgba(22,18,40,.58); --glass-border:rgba(255,255,255,.10);
+    --text:#EEEBFF; --muted:#9d98bd;
+  }
+  [data-theme="crimson"] {
+    --bg-base:#000000; --accent:#E50914; --accent2:#F59E0B;
+    --accent-glow:rgba(229,9,20,.55); --accent2-glow:rgba(245,158,11,.40);
+    --glass:rgba(26,8,8,.62); --glass-border:rgba(255,255,255,.10);
+    --text:#FFF1EC; --muted:#b59a94;
+  }
+  [data-theme="emerald"] {
+    --bg-base:#040D0A; --accent:#10B981; --accent2:#14B8A6;
+    --accent-glow:rgba(16,185,129,.50); --accent2-glow:rgba(20,184,166,.42);
+    --glass:rgba(8,28,22,.60); --glass-border:rgba(255,255,255,.10);
+    --text:#E9FFF7; --muted:#8fb5a8;
+  }
+  * { -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin:0; overflow:hidden; color:var(--text); font-family:'Plus Jakarta Sans',system-ui,sans-serif;
+    background:
+      radial-gradient(1100px 560px at 8% -12%, var(--accent-glow), transparent 62%),
+      radial-gradient(900px 520px at 108% 8%, var(--accent2-glow), transparent 60%),
+      var(--bg-base);
+    background-attachment: fixed;
+    transition: background .5s ease;
+  }
+  .hidden { display:none !important; }
+  .muted { color: var(--muted); }
+  .glass {
+    background:var(--glass); -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px);
+    border:1px solid var(--glass-border); border-radius:20px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.35);
+  }
+  .glass-bar {
+    background:var(--glass); -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px);
+    border-bottom:1px solid var(--glass-border);
+  }
+  .overlay-full {
+    position:fixed; inset:0; z-index:200; display:grid; place-items:center; padding:16px;
+    background: radial-gradient(900px 500px at 50% 0%, var(--accent-glow), transparent 65%), rgba(0,0,0,.78);
+    -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+  }
+  .logo {
+    width:44px; height:44px; border-radius:14px; display:grid; place-items:center; color:#fff;
+    background:linear-gradient(135deg,var(--accent),var(--accent2)); box-shadow:0 0 28px var(--accent-glow);
+  }
+  .logo.sm { width:32px; height:32px; border-radius:10px; }
+  .btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:8px; font-weight:700; font-size:14px;
+    padding:.7rem 1.1rem; border-radius:14px; border:1px solid var(--glass-border); color:var(--text);
+    background:rgba(255,255,255,.07); cursor:pointer; transition:transform .15s, box-shadow .2s, background .2s;
+  }
+  .btn:hover { background:rgba(255,255,255,.12); }
+  .btn:active { transform:scale(.97); }
+  .btn-primary {
+    border:none; color:#fff; background:linear-gradient(135deg,var(--accent),var(--accent2));
+    box-shadow:0 0 26px var(--accent-glow);
+  }
+  .btn-primary:hover { background:linear-gradient(135deg,var(--accent),var(--accent2)); filter:brightness(1.12); }
+  .ibtn {
+    width:38px; height:38px; flex:none; display:inline-grid; place-items:center; border-radius:999px; color:#fff; cursor:pointer;
+    background:rgba(0,0,0,.50); border:1px solid rgba(255,255,255,.16);
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); transition:transform .15s, background .2s, box-shadow .2s;
+  }
+  .ibtn:hover { background:rgba(255,255,255,.16); }
+  .ibtn:active { transform:scale(.92); }
+  .ibtn.on { background:var(--accent); box-shadow:0 0 18px var(--accent-glow); border-color:transparent; }
+  .ibtn.off { background:rgba(220,38,38,.85); border-color:transparent; }
+  .ibtn.glow { box-shadow:0 0 18px var(--accent2-glow); border-color:var(--accent2); }
+  .ebtn {
+    width:42px; height:42px; border-radius:999px; font-size:20px; display:grid; place-items:center; cursor:pointer;
+    background:rgba(0,0,0,.45); border:1px solid rgba(255,255,255,.14);
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); transition:transform .15s;
+  }
+  .ebtn:hover { transform:scale(1.18); }
+  .ebtn:active { transform:scale(.9); }
+  .tab {
+    padding:.5rem .95rem; border-radius:999px; font-weight:700; font-size:13px; color:var(--muted); cursor:pointer;
+    background:rgba(255,255,255,.05); border:1px solid transparent; display:inline-flex; align-items:center; gap:6px;
+  }
+  .tab.active { color:#fff; background:linear-gradient(135deg,var(--accent),var(--accent2)); box-shadow:0 0 18px var(--accent-glow); }
+  .field {
+    width:100%; background:rgba(255,255,255,.06); border:1px solid var(--glass-border); border-radius:14px;
+    padding:.7rem .9rem; color:var(--text); outline:none; font-size:16px; font-family:inherit;
+  }
+  .field::placeholder { color:var(--muted); }
+  .field:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow); }
+  .shield {
+    display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; font-size:11px; font-weight:700;
+    letter-spacing:.02em; color:#eafff6; background:rgba(0,0,0,.5); border:1px solid var(--accent2);
+    box-shadow:0 0 16px var(--accent2-glow), inset 0 0 10px var(--accent2-glow);
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); white-space:nowrap;
+  }
+  .shield svg { color:var(--accent2); }
+  .warn {
+    font-size:12px; line-height:1.45; padding:.6rem .8rem; border-radius:12px;
+    background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.4); color:#fde7b0;
+  }
+  /* Theme switcher */
+  .theme-pill {
+    display:inline-flex; gap:2px; padding:3px; border-radius:999px; background:rgba(0,0,0,.45); border:1px solid var(--glass-border);
+  }
+  .theme-pill button {
+    display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border-radius:999px; font-size:12px; font-weight:700;
+    color:var(--muted); background:transparent; border:none; cursor:pointer; transition:background .2s,color .2s;
+  }
+  .theme-pill button.active { background:rgba(255,255,255,.14); color:#fff; }
+  .theme-pill .sw { width:14px; height:14px; border-radius:50%; box-shadow:0 0 8px rgba(255,255,255,.25); }
+  /* Ambilight + stage */
+  #ambilight {
+    position:absolute; inset:-7%; border-radius:48px; pointer-events:none; z-index:0; filter:blur(52px);
+    background:
+      radial-gradient(60% 60% at 28% 42%, var(--accent-glow), transparent 70%),
+      radial-gradient(60% 60% at 76% 60%, var(--accent2-glow), transparent 70%);
+    animation:ambi 6.5s ease-in-out infinite;
+  }
+  @keyframes ambi { 0%,100% { opacity:.55; transform:scale(.97); } 50% { opacity:1; transform:scale(1.04); } }
+  #theater-stage {
+    position:relative; z-index:1; width:100%; aspect-ratio:16/9; background:#000; border-radius:20px; overflow:hidden;
+    border:1px solid var(--glass-border); isolation:isolate; box-shadow:0 20px 60px rgba(0,0,0,.6);
+  }
+  #theater-stage:fullscreen { width:100vw; height:100dvh; aspect-ratio:auto; border-radius:0; border:none; }
+  #theater-stage:-webkit-full-screen { width:100vw; height:100vh; aspect-ratio:auto; border-radius:0; border:none; }
+  #theater-stage.pseudo-fs { position:fixed; inset:0; width:100vw; height:100dvh; aspect-ratio:auto; border-radius:0; border:none; z-index:100; }
+  .layer { position:absolute; inset:0; background:#000; }
+  .layer iframe, .layer video { width:100%; height:100%; display:block; border:0; }
+  .layer video { object-fit:contain; background:#000; }
+  .ov { position:absolute; z-index:20; }
+  #theater-stage:not(.is-fs):not(.float-on) #float-chat { display:none; }
+  #theater-stage.is-fs .ctl-row, #theater-stage.is-fs #emoji-col { opacity:.55; transition:opacity .25s; }
+  #theater-stage.is-fs .ctl-row:hover, #theater-stage.is-fs #emoji-col:hover { opacity:1; }
+  .quick {
+    width:min(520px,90%); display:flex; gap:8px; padding:8px; border-radius:18px; opacity:0; pointer-events:none;
+    transition:opacity .25s; background:rgba(0,0,0,.45); border:1px solid rgba(255,255,255,.15);
+    -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);
+  }
+  .quick.show { opacity:1; pointer-events:auto; }
+  .fcard { animation:fcard 8s ease forwards; }
+  @keyframes fcard {
+    0% { opacity:0; transform:translateY(14px); }
+    6% { opacity:1; transform:translateY(0); }
+    80% { opacity:1; transform:translateY(-22px); }
+    100% { opacity:0; transform:translateY(-46px); }
+  }
+  .emo { position:absolute; bottom:-12px; pointer-events:none; animation:floatUp var(--dur) ease-out forwards; filter:drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
+  @keyframes floatUp {
+    0% { transform:translate(0,0) scale(.5); opacity:0; }
+    12% { opacity:1; }
+    100% { transform:translate(var(--dx), var(--rise)) scale(1.35); opacity:0; }
+  }
+  .shake { animation:shake .65s cubic-bezier(.36,.07,.19,.97) both; }
+  @keyframes shake {
+    10%,90% { transform:translate3d(-2px,0,0); } 20%,80% { transform:translate3d(4px,0,0); }
+    30%,50%,70% { transform:translate3d(-7px,0,0); } 40%,60% { transform:translate3d(7px,0,0); }
+  }
+  .bubble {
+    position:absolute; z-index:30; width:150px; aspect-ratio:4/3; border-radius:18px; overflow:hidden; touch-action:none; cursor:grab;
+    background:#0b0b10; border:2px solid var(--accent); box-shadow:0 0 22px var(--accent-glow), 0 8px 24px rgba(0,0,0,.6);
+  }
+  .bubble:active { cursor:grabbing; }
+  .bubble video { width:100%; height:100%; object-fit:cover; pointer-events:none; }
+  .bubble .blabel { position:absolute; left:6px; bottom:5px; font-size:10px; font-weight:700; padding:2px 7px; border-radius:999px; background:rgba(0,0,0,.6); }
+  .bubble .bbadge { position:absolute; right:6px; top:5px; font-size:11px; padding:1px 6px; border-radius:999px; background:rgba(0,0,0,.6); }
+  @media (max-width:640px) { .bubble { width:104px; } }
+  .toast {
+    pointer-events:none; padding:.6rem 1rem; border-radius:14px; font-size:13px; font-weight:600; color:#fff;
+    background:rgba(0,0,0,.72); border:1px solid rgba(255,255,255,.18); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+    animation:toastIn .3s ease; transition:opacity .4s; text-align:center; max-width:88vw;
+  }
+  .toast.glow { border-color:var(--accent); box-shadow:0 0 28px var(--accent-glow); }
+  @keyframes toastIn { from { opacity:0; transform:translateY(-10px); } to { opacity:1; transform:none; } }
+  /* Chat + queue */
+  .msg { max-width:86%; padding:.5rem .8rem; border-radius:16px; font-size:14px; line-height:1.4; word-break:break-word; }
+  .msg-me { align-self:flex-end; color:#fff; background:linear-gradient(135deg,var(--accent),var(--accent2)); border-bottom-right-radius:5px; }
+  .msg-them { align-self:flex-start; background:rgba(255,255,255,.09); border-bottom-left-radius:5px; }
+  .msg-sys { align-self:center; font-size:11px; color:var(--muted); background:transparent; }
+  .msg-name { font-size:10px; font-weight:700; opacity:.75; margin-bottom:1px; }
+  .qitem {
+    display:flex; align-items:center; gap:10px; padding:.5rem .7rem; border-radius:12px; cursor:pointer;
+    background:rgba(255,255,255,.05); border:1px solid transparent;
+  }
+  .qitem:hover { background:rgba(255,255,255,.1); }
+  .qitem.cur { border-color:var(--accent); box-shadow:0 0 16px var(--accent-glow); }
+  .dot { width:9px; height:9px; border-radius:50%; flex:none; }
+  .dot.wait { background:#F59E0B; box-shadow:0 0 10px #F59E0B; animation:blink 1.4s infinite; }
+  .dot.ok { background:#22c55e; box-shadow:0 0 10px #22c55e; }
+  .dot.off { background:#ef4444; box-shadow:0 0 10px #ef4444; }
+  @keyframes blink { 50% { opacity:.35; } }
+  .dropzone {
+    border:2px dashed var(--glass-border); border-radius:18px; padding:1.4rem; text-align:center; transition:border-color .2s, background .2s;
+  }
+  .dropzone.drag { border-color:var(--accent); background:rgba(255,255,255,.06); }
+  ::-webkit-scrollbar { width:8px; height:8px; }
+  ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.16); border-radius:8px; }
+  .no-scroll { overflow:hidden; }
+</style>
+</head>
+<body>
+
+<!-- ============ 1. AUDIO UNLOCK ============ -->
+<div id="unlock" class="overlay-full">
+  <div class="glass w-full max-w-md p-8 text-center space-y-5">
+    <div class="logo mx-auto" style="width:64px;height:64px;border-radius:20px"><i data-lucide="clapperboard" class="w-8 h-8"></i></div>
+    <div>
+      <h1 class="text-3xl font-extrabold tracking-tight">DuoCinema</h1>
+      <p class="muted mt-1 text-sm">A private 1-on-1 theater. Encrypted chat, peer-to-peer media, zero accounts.</p>
+    </div>
+    <button id="btn-unlock" class="btn btn-primary w-full" style="padding:1rem"><i data-lucide="volume-2" class="w-5 h-5"></i>Enter Private Theater &amp; Unmute</button>
+    <span class="shield mx-auto"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i>E2EE • P2P Private</span>
+  </div>
+</div>
+
+<!-- ============ 2. LOBBY ============ -->
+<div id="lobby" class="overlay-full hidden">
+  <div class="glass w-full max-w-md p-6 space-y-4">
+    <div class="flex items-center gap-3">
+      <div class="logo"><i data-lucide="lock-keyhole" class="w-5 h-5"></i></div>
+      <div>
+        <h2 class="text-xl font-extrabold leading-tight">Private Room</h2>
+        <p class="muted text-xs">Room ID + 4-digit PIN. Locks at 2 people.</p>
+      </div>
+    </div>
+    <div id="env-warn" class="warn hidden"></div>
+    <input id="in-name" class="field" placeholder="Your name" maxlength="20" autocomplete="off">
+    <div class="flex gap-2">
+      <button id="tab-create" class="tab active"><i data-lucide="plus-circle" class="w-4 h-4"></i>Create room</button>
+      <button id="tab-join" class="tab"><i data-lucide="log-in" class="w-4 h-4"></i>Join room</button>
+    </div>
+    <div id="pane-create" class="space-y-3">
+      <p class="muted text-sm">We generate a random Room ID and a 4-digit PIN. Send both to your friend. The PIN is the encryption key — it never leaves your device.</p>
+      <button id="btn-create" class="btn btn-primary w-full"><i data-lucide="sparkles" class="w-4 h-4"></i>Create private room</button>
+    </div>
+    <div id="pane-join" class="space-y-3 hidden">
+      <input id="in-room" class="field font-mono uppercase tracking-widest" placeholder="ROOM ID" maxlength="6" autocomplete="off" autocapitalize="characters">
+      <input id="in-pin" class="field font-mono" style="letter-spacing:.5em" placeholder="PIN" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
+      <button id="btn-join" class="btn btn-primary w-full"><i data-lucide="door-open" class="w-4 h-4"></i>Join room</button>
+    </div>
+    <p id="lobby-err" class="text-sm hidden" style="color:#fca5a5"></p>
+    <p id="lobby-busy" class="text-sm hidden muted">Connecting…</p>
+  </div>
+</div>
+
+<!-- ============ 3. APP ============ -->
+<div id="app" class="hidden flex-col" style="height:100dvh">
+  <header class="glass-bar flex items-center justify-between gap-2 px-3 lg:px-5 py-2.5" style="flex:none">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="logo sm"><i data-lucide="clapperboard" class="w-4 h-4"></i></div>
+      <span class="font-extrabold tracking-tight truncate">DuoCinema</span>
+      <span class="shield hidden md:inline-flex"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i>E2EE • P2P Private</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <div class="theme-pill" role="group" aria-label="Theme">
+        <button data-theme-btn="cyber" title="Cyberpunk Neon"><span class="sw" style="background:linear-gradient(135deg,#A855F7,#06B6D4)"></span><span class="hidden sm:inline">Neon</span></button>
+        <button data-theme-btn="crimson" title="AMOLED Cinema Crimson"><span class="sw" style="background:linear-gradient(135deg,#E50914,#F59E0B)"></span><span class="hidden sm:inline">Crimson</span></button>
+        <button data-theme-btn="emerald" title="Aurora Emerald"><span class="sw" style="background:linear-gradient(135deg,#10B981,#14B8A6)"></span><span class="hidden sm:inline">Aurora</span></button>
+      </div>
+      <button id="btn-leave" class="ibtn" title="Leave room"><i data-lucide="log-out" class="w-4 h-4"></i></button>
+    </div>
+  </header>
+
+  <main class="flex-1 flex flex-col lg:flex-row gap-4 p-3 lg:p-4 overflow-y-auto lg:overflow-hidden" style="min-height:0">
+
+    <!-- LEFT: stage + sources -->
+    <section class="flex-1 flex flex-col gap-4 lg:overflow-y-auto lg:pr-1" style="min-width:0;min-height:0">
+      <div class="relative" style="flex:none">
+        <div id="ambilight"></div>
+
+        <div id="theater-stage">
+          <!-- layers -->
+          <div id="layer-idle" class="layer" style="display:grid;place-items:center;text-align:center;background:radial-gradient(500px 260px at 50% 50%,var(--accent-glow),#000 70%)">
+            <div style="padding:16px">
+              <div class="logo mx-auto mb-3" style="width:56px;height:56px"><i data-lucide="popcorn" class="w-7 h-7"></i></div>
+              <p class="font-bold text-lg">Theater is ready</p>
+              <p class="muted text-sm mt-1">Pick a source below: YouTube, a local file, or share a tab.</p>
+            </div>
+          </div>
+          <div id="layer-yt" class="layer hidden"><div id="yt-player"></div></div>
+          <div id="layer-local" class="layer hidden">
+            <video id="local-video" playsinline controls preload="auto"></video>
+            <div id="audio-art" class="hidden" style="position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;background:radial-gradient(400px 240px at 50% 50%,var(--accent-glow),transparent 70%)">
+              <i data-lucide="music-4" style="width:72px;height:72px;color:var(--accent2)"></i>
+            </div>
+          </div>
+          <div id="layer-remote" class="layer hidden">
+            <video id="remote-video" playsinline autoplay></video>
+            <div id="viewer-ctl" class="ov" style="left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center">
+              <button id="btn-remote-toggle" class="ibtn" title="Play / pause stream"><i data-lucide="play-circle" class="w-5 h-5"></i></button>
+              <span class="shield" id="remote-label">Watching friend's stream</span>
+            </div>
+          </div>
+
+          <!-- drop hint -->
+          <div id="drop-hint" class="ov hidden" style="inset:0;place-items:center;background:rgba(0,0,0,.65);border:2px dashed var(--accent);border-radius:20px;display:grid;z-index:40;pointer-events:none">
+            <p class="font-extrabold text-xl">Drop your movie or song</p>
+          </div>
+
+          <!-- top controls -->
+          <div class="ov" style="top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none">
+            <span class="shield" style="pointer-events:auto"><i data-lucide="shield-check" class="w-3.5 h-3.5"></i><span>E2EE • P2P Private</span></span>
+            <div class="ctl-row flex flex-wrap justify-end gap-2" style="pointer-events:auto">
+              <button id="b-call" class="ibtn" title="Start voice / video call"><i data-lucide="phone" class="w-4 h-4"></i></button>
+              <button id="b-mic" class="ibtn hidden" title="Mute / unmute mic"><i data-lucide="mic" class="w-4 h-4"></i></button>
+              <button id="b-cam" class="ibtn hidden" title="Camera on / off"><i data-lucide="video" class="w-4 h-4"></i></button>
+              <button id="b-end" class="ibtn off hidden" title="End call"><i data-lucide="phone-off" class="w-4 h-4"></i></button>
+              <button id="b-nudge" class="ibtn glow" title="Ping friend"><i data-lucide="zap" class="w-4 h-4"></i></button>
+              <button id="b-chat" class="ibtn" title="Floating chat / quick reply (Enter)"><i data-lucide="message-square" class="w-4 h-4"></i></button>
+              <button id="b-fs" class="ibtn" title="Full screen (F)"><i data-lucide="maximize" class="w-4 h-4"></i></button>
+            </div>
+          </div>
+
+          <!-- emoji reactions -->
+          <div id="emoji-col" class="ov" style="right:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px">
+            <button class="ebtn" data-e="❤️" title="1">❤️</button>
+            <button class="ebtn" data-e="😂" title="2">😂</button>
+            <button class="ebtn" data-e="🔥" title="3">🔥</button>
+            <button class="ebtn" data-e="😱" title="4">😱</button>
+            <button class="ebtn" data-e="👏" title="5">👏</button>
+          </div>
+
+          <!-- camera bubbles -->
+          <div id="bubble-friend" class="bubble hidden" style="left:12px;top:64px">
+            <video id="friend-cam" playsinline autoplay></video>
+            <span id="f-label" class="blabel">Friend</span><span id="f-badge" class="bbadge hidden"></span>
+          </div>
+          <div id="bubble-me" class="bubble hidden" style="left:12px;top:190px">
+            <video id="me-video" playsinline autoplay muted></video>
+            <span class="blabel">You</span><span id="m-badge" class="bbadge hidden"></span>
+          </div>
+
+          <!-- floating overlays -->
+          <div id="float-chat" class="ov" style="left:12px;bottom:112px;display:flex;flex-direction:column;gap:8px;pointer-events:none;max-width:72%"></div>
+          <form id="quick-bar" class="ov quick" style="left:50%;bottom:56px;transform:translateX(-50%)" autocomplete="off">
+            <input id="quick-input" class="field" placeholder="Quick reply…" maxlength="300" autocomplete="off" style="background:rgba(255,255,255,.08)">
+            <button class="btn btn-primary" type="submit" aria-label="Send"><i data-lucide="send" class="w-4 h-4"></i></button>
+          </form>
+          <div id="emoji-layer" class="ov" style="inset:0;pointer-events:none;overflow:hidden;z-index:25"></div>
+          <div id="toast-stage" class="ov" style="top:58px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:60;pointer-events:none"></div>
+        </div>
+      </div>
+
+      <!-- source panel -->
+      <div class="glass p-4 space-y-4" style="flex:none">
+        <div class="flex flex-wrap gap-2">
+          <button class="tab active" data-src="yt"><i data-lucide="youtube" class="w-4 h-4"></i>YouTube &amp; YT Music</button>
+          <button class="tab" data-src="file"><i data-lucide="file-video" class="w-4 h-4"></i>Local movie / song</button>
+          <button class="tab" data-src="share" id="tab-share"><i data-lucide="monitor-play" class="w-4 h-4"></i>Share app tab</button>
+        </div>
+
+        <div id="src-yt" class="space-y-3">
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="yt-url" class="field" placeholder="Paste youtube.com / youtu.be / music.youtube.com link" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <div class="flex gap-2">
+              <button id="yt-play" class="btn btn-primary" style="white-space:nowrap"><i data-lucide="play" class="w-4 h-4"></i>Play now</button>
+              <button id="yt-add" class="btn" style="white-space:nowrap"><i data-lucide="list-plus" class="w-4 h-4"></i>Queue</button>
+            </div>
+          </div>
+          <div>
+            <p class="text-xs font-bold muted mb-2 uppercase tracking-wider">Shared queue</p>
+            <div id="queue" class="space-y-2" style="max-height:220px;overflow-y:auto"></div>
+          </div>
+        </div>
+
+        <div id="src-file" class="hidden space-y-3">
+          <div id="drop-zone" class="dropzone">
+            <i data-lucide="upload-cloud" class="w-8 h-8 mx-auto" style="color:var(--accent2)"></i>
+            <p class="font-bold mt-2">Drag &amp; drop .mp4 .webm .mkv .mp3 .wav</p>
+            <p class="muted text-xs mt-1">Streams peer-to-peer from your device. Your friend never downloads the file.</p>
+            <label class="btn btn-primary mt-3" style="cursor:pointer"><i data-lucide="folder-open" class="w-4 h-4"></i>Choose file
+              <input id="file-input" type="file" accept="video/*,audio/*,.mp4,.webm,.mkv,.mp3,.wav,.m4a,.ogg,.mov" class="hidden">
+            </label>
+          </div>
+          <p class="muted text-xs">Local-file streaming needs a desktop Chromium or Firefox browser on the sending side. iPhone Safari can watch but not send.</p>
+        </div>
+
+        <div id="src-share" class="hidden space-y-3">
+          <p class="muted text-sm">Open Netflix, Spotify Free, or any web app in another tab, then share that tab <b>with audio</b>.</p>
+          <div class="flex gap-2 flex-wrap">
+            <button id="btn-share" class="btn btn-primary"><i data-lucide="screen-share" class="w-4 h-4"></i>Share Tab + Audio</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <button id="btn-stop-media" class="btn hidden"><i data-lucide="square" class="w-4 h-4"></i>Stop streaming</button>
+          <span class="muted text-xs">Keys: 1-5 reactions • F fullscreen • Enter quick reply</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: sidebar -->
+    <aside class="w-full lg:w-[360px] flex flex-col gap-4" style="flex:none;min-height:0">
+      <div class="glass p-4 space-y-3" style="flex:none">
+        <div class="flex items-center gap-2">
+          <span id="st-dot" class="dot wait"></span>
+          <span id="st-text" class="text-sm font-semibold">Connecting…</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="rounded-xl p-3" style="background:rgba(255,255,255,.05)">
+            <p class="muted text-[10px] font-bold uppercase tracking-wider">Room ID</p>
+            <p id="room-id" class="font-mono text-lg font-semibold tracking-widest">------</p>
+          </div>
+          <div id="pin-box" class="rounded-xl p-3" style="background:rgba(255,255,255,.05)">
+            <p class="muted text-[10px] font-bold uppercase tracking-wider">PIN</p>
+            <p class="flex items-center gap-2"><span id="room-pin" class="font-mono text-lg font-semibold tracking-widest">••••</span>
+              <button id="btn-pin-eye" class="ibtn" style="width:28px;height:28px" title="Show PIN"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button></p>
+          </div>
+        </div>
+        <button id="btn-invite" class="btn w-full"><i data-lucide="copy" class="w-4 h-4"></i>Copy invite</button>
+      </div>
+
+      <div class="glass flex flex-col" style="flex:1;min-height:340px;overflow:hidden">
+        <div class="flex items-center justify-between px-4 pt-3 pb-2" style="flex:none">
+          <p class="font-bold text-sm flex items-center gap-2"><i data-lucide="lock" class="w-4 h-4" style="color:var(--accent2)"></i>Encrypted chat</p>
+          <span class="muted text-[10px] font-mono">AES-GCM</span>
+        </div>
+        <div id="chat-list" class="flex flex-col gap-2 px-4 pb-2" style="flex:1;overflow-y:auto;min-height:0"></div>
+        <form id="chat-form" class="flex gap-2 p-3" style="flex:none;border-top:1px solid var(--glass-border)" autocomplete="off">
+          <input id="chat-input" class="field" placeholder="Message…" maxlength="500" autocomplete="off">
+          <button class="btn btn-primary" type="submit" aria-label="Send"><i data-lucide="send" class="w-4 h-4"></i></button>
+        </form>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<!-- global toasts (outside stage) -->
+<div id="toast-global" style="position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:400;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none"></div>
+
+<script>
+const SUPABASE_URL = "https://qlnpvnlqpyaclmiswphj.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_RDS3qqXSmYq9z5X0Yuqk4Q_metgXkxf";
+
+/* ================= helpers ================= */
+const $ = id => document.getElementById(id);
+const EMOJIS = ['❤️','😂','🔥','😱','👏'];
+const rndInt = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+const rndStr = (n, set) => Array.from({length:n}, () => set[rndInt(set.length)]).join('');
+const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const b64e = buf => { let s=''; const b=new Uint8Array(buf); for (let i=0;i<b.length;i++) s+=String.fromCharCode(b[i]); return btoa(s); };
+const b64d = str => { const s=atob(str); const b=new Uint8Array(s.length); for (let i=0;i<s.length;i++) b[i]=s.charCodeAt(i); return b; };
+const refreshIcons = () => { try { lucide.createIcons(); } catch(e) {} };
+function ico(btn, name) { btn.innerHTML = '<i data-lucide="'+name+'" class="w-4 h-4"></i>'; refreshIcons(); }
+const lsGet = k => { try { return localStorage.getItem(k); } catch(e) { return null; } };
+const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e) {} };
+
+const S = {
+  uid: rndStr(12, 'abcdefghijklmnopqrstuvwxyz0123456789'),
+  token: lsGet('tp_token') || rndStr(20, 'abcdefghijklmnopqrstuvwxyz0123456789'),
+  role:null, roomId:null, pin:null, name:'', key:null, sb:null, channel:null,
+  peer:null, peerId:null, friendPeer:null, friendUid:null, friendName:'Friend', guestToken:null,
+  welcomed:false, connected:false, lastSeen:0,
+  queue:[], qi:-1, layer:'idle',
+  yt:null, ytReady:false, pending:null, remoteLock:false, lockTimer:null, lastT:null, lastWall:0, lastState:-1,
+  camStream:null, camCall:null, micOn:true, camOn:true, mediaStream:null, mediaCall:null, inCam:null, inMedia:null,
+  localURL:null, isFS:false, pseudo:false, floatOn:false, quickTimer:null, ac:null, nudgeCool:false, fState:{mic:true,cam:true}
+};
+lsSet('tp_token', S.token);
+
+/* ================= toast ================= */
+function toast(msg, glow) {
+  const host = S.isFS ? $('toast-stage') : $('toast-global');
+  const d = document.createElement('div');
+  d.className = 'toast' + (glow ? ' glow' : '');
+  d.textContent = msg;
+  host.appendChild(d);
+  setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 450); }, 3300);
+}
+
+/* ================= theme ================= */
+function setTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  document.querySelectorAll('[data-theme-btn]').forEach(b => b.classList.toggle('active', b.dataset.themeBtn === t));
+  lsSet('tp_theme', t);
+}
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.themeBtn)));
+setTheme(lsGet('tp_theme') || 'cyber');
+
+/* ================= environment warnings ================= */
+(function envCheck() {
+  const w = [];
+  if (!window.isSecureContext || !(window.crypto && crypto.subtle)) w.push('Encryption, camera and mic need HTTPS or localhost. Host this file (for example with Netlify Drop) before using it on a phone.');
+  if (location.protocol === 'file:') w.push('YouTube blocks players on file:// pages. Run it through localhost or upload it to a host.');
+  if (SUPABASE_URL.indexOf('PASTE_') === 0 || SUPABASE_ANON_KEY.indexOf('PASTE_') === 0) w.push('Paste your Supabase URL and anon key at the top of the script.');
+  if (w.length) { const el = $('env-warn'); el.innerHTML = ''; w.forEach(t => { const p = document.createElement('p'); p.textContent = '• ' + t; el.appendChild(p); }); el.classList.remove('hidden'); }
+})();
+
+/* ================= audio unlock ================= */
+function unlockAudio() {
+  try {
+    if (!S.ac) S.ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (S.ac.state === 'suspended') S.ac.resume();
+  } catch(e) {}
+}
+function chime() {
+  try {
+    unlockAudio(); const ac = S.ac; if (!ac) return; const now = ac.currentTime;
+    [880, 1318.5].forEach((f, i) => {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
+      const t0 = now + i * 0.14;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.26, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.65);
+      o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + 0.7);
+    });
+  } catch(e) {}
+}
+$('btn-unlock').addEventListener('click', () => { unlockAudio(); $('unlock').classList.add('hidden'); $('lobby').classList.remove('hidden'); });
+
+/* ================= crypto ================= */
+async function deriveKey(pin, roomId) {
+  const enc = new TextEncoder();
+  const base = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name:'PBKDF2', salt: enc.encode('duocinema-v1-' + roomId), iterations: 150000, hash:'SHA-256' },
+    base, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']);
+}
+async function encObj(obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, S.key, new TextEncoder().encode(JSON.stringify(obj)));
+  return { iv: b64e(iv), d: b64e(ct) };
+}
+async function decObj(p) {
+  const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv: b64d(p.iv) }, S.key, b64d(p.d));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function send(t, d) {
+  if (!S.channel || !S.key) return;
+  try {
+    const payload = await encObj({ t, d: d || {}, from: S.uid, ts: Date.now() });
+    S.channel.send({ type:'broadcast', event:'m', payload });
+  } catch(e) { console.warn('send failed', e); }
+}
+
+/* ================= lobby ================= */
+function lobbyErr(msg) { const e = $('lobby-err'); e.textContent = msg; e.classList.toggle('hidden', !msg); $('lobby-busy').classList.add('hidden'); }
+function lobbyBusy(on) { $('lobby-busy').classList.toggle('hidden', !on); if (on) $('lobby-err').classList.add('hidden'); $('btn-create').disabled = on; $('btn-join').disabled = on; }
+$('tab-create').addEventListener('click', () => { $('tab-create').classList.add('active'); $('tab-join').classList.remove('active'); $('pane-create').classList.remove('hidden'); $('pane-join').classList.add('hidden'); });
+$('tab-join').addEventListener('click', () => { $('tab-join').classList.add('active'); $('tab-create').classList.remove('active'); $('pane-join').classList.remove('hidden'); $('pane-create').classList.add('hidden'); });
+$('in-pin').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+$('in-room').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); });
+$('in-name').value = lsGet('tp_name') || '';
+
+(function initFromUrl() {
+  const m = location.hash.match(/r=([A-Za-z0-9]{6})/);
+  if (m) { $('in-room').value = m[1].toUpperCase(); $('tab-join').click(); }
+  let msg = null; try { msg = sessionStorage.getItem('tp_msg'); sessionStorage.removeItem('tp_msg'); } catch(e) {}
+  if (msg) { $('unlock').classList.add('hidden'); $('lobby').classList.remove('hidden'); lobbyErr(msg); }
+})();
+
+$('btn-create').addEventListener('click', () => {
+  unlockAudio();
+  S.name = ($('in-name').value.trim() || 'Host').slice(0, 20); lsSet('tp_name', S.name);
+  S.roomId = rndStr(6, ROOM_CHARS);
+  S.pin = String(1000 + rndInt(9000));
+  enterRoom('host');
+});
+$('btn-join').addEventListener('click', () => {
+  unlockAudio();
+  S.name = ($('in-name').value.trim() || 'Guest').slice(0, 20); lsSet('tp_name', S.name);
+  const r = $('in-room').value.trim().toUpperCase(), p = $('in-pin').value.trim();
+  if (r.length !== 6) return lobbyErr('Room ID must be 6 characters.');
+  if (!/^\d{4}$/.test(p)) return lobbyErr('PIN must be 4 digits.');
+  S.roomId = r; S.pin = p;
+  enterRoom('guest');
+});
+
+function hardReset(msg) {
+  try { sessionStorage.setItem('tp_msg', msg || ''); } catch(e) {}
+  try { if (S.peer) S.peer.destroy(); } catch(e) {}
+  location.hash = '';
+  location.reload();
+}
+
+/* ================= peer + room ================= */
+function initPeer() {
+  return new Promise((resolve, reject) => {
+    const p = new Peer({ debug: 0, config: { iceServers: [{ urls:'stun:stun.l.google.com:19302' }, { urls:'stun:global.stun.twilio.com:3478' }] } });
+    S.peer = p;
+    const to = setTimeout(() => { if (!S.peerId) reject(new Error('P2P signalling timed out')); }, 12000);
+    p.on('open', id => { S.peerId = id; clearTimeout(to); resolve(); });
+    p.on('error', e => { console.warn('peer error', e); if (!S.peerId) { clearTimeout(to); reject(e); } });
+    p.on('disconnected', () => { try { p.reconnect(); } catch(e) {} });
+    p.on('call', onCall);
+  });
+}
+
+function getSB() {
+  if (S.sb) return S.sb;
+  if (SUPABASE_URL.indexOf('PASTE_') === 0 || SUPABASE_ANON_KEY.indexOf('PASTE_') === 0) throw new Error('Add your Supabase URL and anon key at the top of the script.');
+  if (!window.supabase) throw new Error('Supabase library failed to load.');
+  S.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
+  return S.sb;
+}
+
+async function enterRoom(role) {
+  S.role = role; lobbyBusy(true);
+  try {
+    if (!(window.crypto && crypto.subtle)) throw new Error('Secure context required (HTTPS or localhost).');
+    S.key = await deriveKey(S.pin, S.roomId);
+    await initPeer();
+    const sb = getSB();
+    S.channel = sb.channel('dc-' + S.roomId, { config: { broadcast: { self: false } } });
+    S.channel.on('broadcast', { event: 'm' }, ({ payload }) => onMsg(payload));
+    await new Promise((resolve, reject) => {
+      let done = false;
+      S.channel.subscribe(st => {
+        if (st === 'SUBSCRIBED' && !done) { done = true; resolve(); }
+        else if ((st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') && !done) { done = true; reject(new Error('Realtime connection failed. Check your Supabase keys.')); }
+      });
+    });
+  } catch (e) {
+    console.error(e);
+    lobbyBusy(false); lobbyErr(e && e.message ? e.message : 'Could not connect.');
+    try { if (S.peer) S.peer.destroy(); } catch(x) {}
+    S.peer = null; S.peerId = null; S.role = null;
+    return;
+  }
+  lobbyBusy(false);
+  $('lobby').classList.add('hidden');
+  const app = $('app'); app.classList.remove('hidden'); app.style.display = 'flex';
+  $('room-id').textContent = S.roomId;
+  $('room-pin').textContent = role === 'host' ? S.pin : '••••';
+  if (role !== 'host') { $('pin-box').classList.add('hidden'); }
+  $('btn-invite').classList.toggle('hidden', role !== 'host');
+  location.hash = 'r=' + S.roomId;
+  sysMsg(role === 'host' ? 'Room created. Share the Room ID and PIN.' : 'Joining room…');
+  updateStatus(); refreshIcons();
+  setupCanShare();
+  if (role === 'guest') startHello();
+  setInterval(() => { send('PING'); updateStatus(); }, 5000);
+  setInterval(heartbeat, 4000);
+}
+
+function startHello() {
+  let tries = 0;
+  const hello = () => send('HELLO', { peer: S.peerId, name: S.name, token: S.token });
+  hello();
+  const iv = setInterval(() => {
+    if (S.welcomed) { clearInterval(iv); return; }
+    tries++;
+    if (tries >= 6) { clearInterval(iv); hardReset('No answer from the room. Check the Room ID and PIN, and make sure the host is online.'); return; }
+    hello();
+  }, 3000);
+}
+
+/* ================= incoming messages ================= */
+async function onMsg(payload) {
+  if (!S.key || !payload) return;
+  let m; try { m = await decObj(payload); } catch(e) { return; }   // wrong PIN / tampered => silently dropped
+  if (!m || m.from === S.uid) return;
+  if (m.t !== 'HELLO') {
+    if (!S.friendUid && m.t !== 'WELCOME' && m.t !== 'LOCKED') return;
+    if (S.friendUid && m.from !== S.friendUid) return;           // 2-person hard lock at message level
+  }
+  S.lastSeen = Date.now();
+  handle(m.t, m.d || {}, m.from);
+}
+
+function onHello(d, from) {
+  if (S.role !== 'host') return;
+  if (S.guestToken && S.guestToken !== d.token) { send('LOCKED', { to: d.token }); return; }
+  const isNewPeer = S.friendPeer !== d.peer;
+  S.guestToken = d.token; S.friendUid = from; S.friendPeer = d.peer; S.friendName = d.name || 'Guest';
+  send('WELCOME', { to: d.token, peer: S.peerId, name: S.name });
+  if (isNewPeer || !S.connected) onFriendConnected();
+  else { S.lastSeen = Date.now(); updateStatus(); }
+}
+
+function handle(t, d, from) {
+  switch (t) {
+    case 'HELLO': return onHello(d, from);
+    case 'WELCOME':
+      if (d.to !== S.token || S.welcomed) return;
+      S.welcomed = true; S.friendUid = from; S.friendPeer = d.peer; S.friendName = d.name || 'Host';
+      return onFriendConnected();
+    case 'LOCKED':
+      if (d.to === S.token) hardReset('This room is already full — it is locked to 2 people.');
+      return;
+    case 'PING': updateStatus(); return;
+    case 'BYE': S.lastSeen = 0; updateStatus(); sysMsg(S.friendName + ' left.'); return;
+    case 'CHAT': addChat(d.name || S.friendName, d.text, false); floatCard(d.name || S.friendName, d.text); return;
+    case 'EMOJI': launchEmoji(d.e); return;
+    case 'NUDGE': onNudge(); return;
+    case 'CALLSTATE': S.fState = { mic: !!d.mic, cam: !!d.cam }; updateFriendBadge(); return;
+    case 'STATE': return onState(d);
+    case 'YT_LOAD': stopLocalPlayback(); loadYT(d.id, d.start || 0); return;
+    case 'YT_LIST': stopLocalPlayback(); loadYTList(d.list); return;
+    case 'Q_ADD': stopLocalPlayback(); queueAdd({ id: d.id, title: d.title || null }, !!d.play, false); return;
+    case 'Q_PLAY': stopLocalPlayback(); playQueueIndex(d.i, false); return;
+    case 'PLAY':
+      if (S.layer !== 'yt' || !S.ytReady) return;
+      applyRemote(() => { if (Math.abs(S.yt.getCurrentTime() - d.t) > 0.6) S.yt.seekTo(d.t, true); S.yt.playVideo(); }); return;
+    case 'PAUSE':
+      if (S.layer !== 'yt' || !S.ytReady) return;
+      applyRemote(() => { S.yt.pauseVideo(); if (Math.abs(S.yt.getCurrentTime() - d.t) > 0.6) S.yt.seekTo(d.t, true); }); return;
+    case 'SEEK':
+      if (S.layer !== 'yt' || !S.ytReady) return;
+      applyRemote(() => S.yt.seekTo(d.t, true)); return;
+    case 'HB':
+      if (S.layer !== 'yt' || !S.ytReady || S.role === 'host') return;
+      applyRemote(() => {
+        const st = S.yt.getPlayerState(), cur = S.yt.getCurrentTime();
+        if (d.p && st !== 1 && st !== 3) S.yt.playVideo(); else if (!d.p && st === 1) S.yt.pauseVideo();
+        const exp = d.p ? d.t + 0.12 : d.t;
+        if (Math.abs(cur - exp) > 0.6) S.yt.seekTo(exp, true);
+      }, 450); return;
+    case 'CTRL':
+      if (d.a === 'toggle' && S.layer === 'local') { const v = $('local-video'); if (v.paused) v.play().catch(() => {}); else v.pause(); }
+      return;
+    case 'MEDIA_STOP': detachFriendMedia(true); return;
+  }
+}
+
+function onFriendConnected() {
+  S.connected = true; S.lastSeen = Date.now();
+  updateStatus();
+  sysMsg(S.friendName + ' joined. Room is now locked to 2 people. 🔒');
+  toast(S.friendName + ' connected 🔒', true);
+  $('f-label').textContent = S.friendName;
+  if (S.camStream) { S.camCall = callFriend('cam', S.camStream); send('CALLSTATE', { mic: S.micOn, cam: S.camOn }); }
+  if (S.mediaStream) S.mediaCall = callFriend('media', S.mediaStream);
+  if (S.role === 'host') {
+    let t = 0, p = false;
+    if (S.ytReady && S.layer === 'yt') { try { t = S.yt.getCurrentTime(); p = S.yt.getPlayerState() === 1; } catch(e) {} }
+    send('STATE', { queue: S.queue.map(q => ({ id: q.id, title: q.title })), qi: S.qi, t, p, layer: S.layer });
+  }
+}
+function onState(d) {
+  if (S.role === 'host') return;
+  S.queue = (d.queue || []).map(q => ({ id: q.id, title: q.title }));
+  S.qi = typeof d.qi === 'number' ? d.qi : -1;
+  renderQueue();
+  if (d.layer === 'yt' && S.qi >= 0 && S.queue[S.qi]) {
+    loadYT(S.queue[S.qi].id, d.t || 0);
+    if (!d.p) setTimeout(() => { if (S.ytReady) applyRemote(() => S.yt.pauseVideo()); }, 1400);
+  }
+}
+
+function updateStatus() {
+  const online = S.connected && (Date.now() - S.lastSeen < 16000);
+  let cls = 'wait', msg;
+  if (!S.connected) msg = S.role === 'host' ? 'Waiting for your friend to join…' : 'Connecting to the room…';
+  else if (online) { cls = 'ok'; msg = S.friendName + ' connected • Room locked 🔒 (2/2)'; }
+  else { cls = 'off'; msg = S.friendName + ' is offline — the room stays locked for them'; }
+  $('st-dot').className = 'dot ' + cls;
+  $('st-text').textContent = msg;
+}
+
+/* ================= chat ================= */
+function addChat(name, text, mine) {
+  const l = $('chat-list'); const d = document.createElement('div');
+  d.className = 'msg ' + (mine ? 'msg-me' : 'msg-them');
+  const n = document.createElement('div'); n.className = 'msg-name'; n.textContent = mine ? 'You' : name;
+  const b = document.createElement('div'); b.textContent = text;
+  d.appendChild(n); d.appendChild(b); l.appendChild(d); l.scrollTop = l.scrollHeight;
+}
+function sysMsg(text) {
+  const l = $('chat-list'); const d = document.createElement('div'); d.className = 'msg msg-sys'; d.textContent = text;
+  l.appendChild(d); l.scrollTop = l.scrollHeight;
+}
+function floatCard(name, text) {
+  const host = $('float-chat'); const c = document.createElement('div');
+  c.className = 'fcard bg-black/55 backdrop-blur-xl border border-white/15 rounded-2xl px-3 py-2';
+  c.style.maxWidth = '100%';
+  const n = document.createElement('div'); n.style.cssText = 'font-size:10px;font-weight:700;color:var(--accent2)'; n.textContent = name;
+  const b = document.createElement('div'); b.style.cssText = 'font-size:14px;line-height:1.35;word-break:break-word'; b.textContent = text;
+  c.appendChild(n); c.appendChild(b); host.appendChild(c);
+  while (host.children.length > 5) host.removeChild(host.firstChild);
+  setTimeout(() => c.remove(), 8200);
+}
+function sendChat(text) {
+  text = (text || '').trim().slice(0, 500); if (!text) return;
+  addChat(S.name, text, true);
+  send('CHAT', { text, name: S.name });
+}
+$('chat-form').addEventListener('submit', e => { e.preventDefault(); const i = $('chat-input'); sendChat(i.value); i.value = ''; });
+$('quick-bar').addEventListener('submit', e => {
+  e.preventDefault(); const i = $('quick-input'); const t = i.value.trim();
+  if (t) { sendChat(t); floatCard('You', t); }
+  i.value = ''; showQuick(false);
+});
+$('quick-input').addEventListener('focus', () => { clearTimeout(S.quickTimer); $('quick-bar').classList.add('show'); });
+$('quick-input').addEventListener('blur', () => showQuick(false));
+
+function showQuick(focus) {
+  const q = $('quick-bar'); q.classList.add('show'); clearTimeout(S.quickTimer);
+  if (focus) { setTimeout(() => $('quick-input').focus(), 30); return; }
+  S.quickTimer = setTimeout(() => { if (document.activeElement !== $('quick-input')) q.classList.remove('show'); }, 3500);
+}
+const stageEl = $('theater-stage');
+['mousemove', 'pointerdown', 'touchstart'].forEach(ev => stageEl.addEventListener(ev, () => { if (S.isFS || S.floatOn) showQuick(false); }, { passive: true }));
+
+/* ================= reactions + nudge ================= */
+function launchEmoji(e) {
+  const layer = $('emoji-layer'); const el = document.createElement('span');
+  el.className = 'emo'; el.textContent = e;
+  const h = stageEl.clientHeight || 400;
+  el.style.left = (8 + Math.random() * 78) + '%';
+  el.style.fontSize = (28 + Math.random() * 30) + 'px';
+  el.style.setProperty('--dur', (2.6 + Math.random() * 1.6) + 's');
+  el.style.setProperty('--dx', ((Math.random() - 0.5) * 120) + 'px');
+  el.style.setProperty('--rise', (-h * (0.7 + Math.random() * 0.25)) + 'px');
+  layer.appendChild(el);
+  el.addEventListener('animationend', () => el.remove());
+  setTimeout(() => el.remove(), 5000);
+}
+function sendEmoji(e) { launchEmoji(e); send('EMOJI', { e }); }
+document.querySelectorAll('.ebtn').forEach(b => b.addEventListener('click', () => sendEmoji(b.dataset.e)));
+
+function sendNudge() {
+  if (S.nudgeCool) return; S.nudgeCool = true; setTimeout(() => S.nudgeCool = false, 2000);
+  send('NUDGE'); toast('Nudge sent 🔔');
+}
+function onNudge() {
+  chime();
+  document.body.classList.remove('shake'); stageEl.classList.remove('shake'); void stageEl.offsetWidth;
+  document.body.classList.add('shake'); stageEl.classList.add('shake');
+  setTimeout(() => { document.body.classList.remove('shake'); stageEl.classList.remove('shake'); }, 750);
+  toast('Friend pinged you!', true);
+  try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch(e) {}
+}
+$('b-nudge').addEventListener('click', sendNudge);
+
+document.addEventListener('keydown', e => {
+  if (!S.role || e.metaKey || e.ctrlKey || e.altKey) return;
+  const tg = e.target; if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
+  const i = '12345'.indexOf(e.key);
+  if (i > -1) sendEmoji(EMOJIS[i]);
+  else if (e.key === 'f' || e.key === 'F') toggleFS();
+  else if (e.key === 'Enter') { e.preventDefault(); showQuick(true); }
+});
+
+/* ================= fullscreen ================= */
+function toggleFS() {
+  if (S.isFS) { exitFS(); return; }
+  const req = stageEl.requestFullscreen || stageEl.webkitRequestFullscreen;
+  if (req) {
+    try { const p = req.call(stageEl); if (p && p.catch) p.catch(() => setPseudo(true)); } catch(e) { setPseudo(true); }
+  } else setPseudo(true);
+}
+function exitFS() {
+  if (document.fullscreenElement || document.webkitFullscreenElement) {
+    try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch(e) {}
+  }
+  if (S.pseudo) setPseudo(false);
+}
+function setPseudo(on) {
+  S.pseudo = on; stageEl.classList.toggle('pseudo-fs', on); document.body.classList.toggle('no-scroll', on); fsChange();
+}
+function fsChange() {
+  const nat = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  S.isFS = nat || S.pseudo;
+  stageEl.classList.toggle('is-fs', S.isFS);
+  ico($('b-fs'), S.isFS ? 'minimize' : 'maximize');
+  if (!S.isFS) { $('quick-bar').classList.remove('show'); }
+}
+document.addEventListener('fullscreenchange', fsChange);
+document.addEventListener('webkitfullscreenchange', fsChange);
+$('b-fs').addEventListener('click', toggleFS);
+$('b-chat').addEventListener('click', () => {
+  S.floatOn = !S.floatOn; stageEl.classList.toggle('float-on', S.floatOn);
+  $('b-chat').classList.toggle('on', S.floatOn);
+  if (S.floatOn || S.isFS) showQuick(true); else $('quick-bar').classList.remove('show');
+});
+
+/* ================= layers ================= */
+function setLayer(name) {
+  S.layer = name;
+  ['idle', 'yt', 'local', 'remote'].forEach(n => $('layer-' + n).classList.toggle('hidden', n !== name));
+  if (name !== 'yt' && S.ytReady) { try { applyRemote(() => S.yt.pauseVideo(), 600); } catch(e) {} }
+  if (name !== 'local') { try { $('local-video').pause(); } catch(e) {} }
+  const streaming = !!S.mediaStream;
+  $('btn-stop-media').classList.toggle('hidden', !streaming);
+}
+function stopLocalPlayback() { /* leaving local/remote layers when the friend starts YouTube */
+  if (S.layer === 'local' || S.layer === 'remote') { if (S.mediaStream) stopMedia(true); }
+}
+
+/* ================= YouTube ================= */
+function parseYT(u) {
+  u = (u || '').trim(); if (!u) return null;
+  if (/^[\w-]{11}$/.test(u)) return { id: u };
+  let url; try { url = new URL(/^https?:\/\//i.test(u) ? u : 'https://' + u); } catch(e) { return null; }
+  const h = url.hostname.replace(/^(www|m|music)\./, '');
+  let id = null;
+  if (h === 'youtu.be') id = url.pathname.slice(1).split('/')[0];
+  else if (h === 'youtube.com' || h === 'youtube-nocookie.com') {
+    id = url.searchParams.get('v');
+    if (!id) { const m = url.pathname.match(/^\/(embed|shorts|live|v)\/([\w-]{11})/); if (m) id = m[2]; }
+  } else return null;
+  const list = url.searchParams.get('list');
+  if (id && /^[\w-]{11}$/.test(id)) return { id, list };
+  if (list) return { list };
+  return null;
+}
+async function fetchTitle(id) {
+  try {
+    const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id));
+    if (!r.ok) return null; const j = await r.json(); return j.title || null;
+  } catch(e) { return null; }
+}
+function initYT() {
+  S.yt = new YT.Player('yt-player', {
+    width: '100%', height: '100%',
+    playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1 },
+    events: {
+      onReady: () => { S.ytReady = true; if (S.pending) { const p = S.pending; S.pending = null; if (p.list) loadYTList(p.list, true); else loadYT(p.id, p.start); } },
+      onStateChange: onYTState,
+      onError: () => toast('YouTube could not play that video (embedding may be disabled).')
+    }
+  });
+}
+(function waitYT() {
+  const iv = setInterval(() => { if (window.YT && YT.Player) { clearInterval(iv); initYT(); } }, 200);
+})();
+
+function applyRemote(fn, ms) {
+  S.remoteLock = true; clearTimeout(S.lockTimer);
+  try { fn(); } catch(e) { console.warn(e); }
+  S.lockTimer = setTimeout(() => { S.remoteLock = false; }, ms || 900);
+}
+function onYTState(e) {
+  const st = e.data;
+  if (st === 0) { if (S.role === 'host' || !S.connected) nextInQueue(); return; }
+  if (S.remoteLock) return;
+  const t = S.yt.getCurrentTime();
+  if (st === 1) send('PLAY', { t });
+  else if (st === 2) send('PAUSE', { t });
+}
+function loadYT(id, start) {
+  setLayer('yt');
+  if (!S.ytReady) { S.pending = { id, start: start || 0 }; return; }
+  applyRemote(() => S.yt.loadVideoById({ videoId: id, startSeconds: start || 0 }), 1800);
+}
+function loadYTList(list, local) {
+  setLayer('yt');
+  if (!S.ytReady) { S.pending = { list }; return; }
+  applyRemote(() => S.yt.loadPlaylist({ list, listType: 'playlist', index: 0 }), 1800);
+  if (!local) return;
+}
+function queueAdd(item, play, broadcast) {
+  S.queue.push(item); const idx = S.queue.length - 1;
+  if (broadcast) send('Q_ADD', { id: item.id, title: item.title, play: !!play });
+  fetchTitle(item.id).then(t => { if (t) { item.title = t; renderQueue(); } });
+  if (play || S.qi === -1) playQueueIndex(idx, false); else renderQueue();
+}
+function playQueueIndex(i, broadcast) {
+  if (i < 0 || i >= S.queue.length) return;
+  S.qi = i; renderQueue(); loadYT(S.queue[i].id, 0);
+  if (broadcast) send('Q_PLAY', { i });
+}
+function nextInQueue() { if (S.qi + 1 < S.queue.length) playQueueIndex(S.qi + 1, true); }
+function renderQueue() {
+  const q = $('queue'); q.innerHTML = '';
+  if (!S.queue.length) { const p = document.createElement('p'); p.className = 'muted text-sm'; p.textContent = 'Nothing queued yet. Paste a link above.'; q.appendChild(p); return; }
+  S.queue.forEach((it, i) => {
+    const row = document.createElement('div'); row.className = 'qitem' + (i === S.qi ? ' cur' : '');
+    const n = document.createElement('span'); n.className = 'font-mono text-xs muted'; n.textContent = String(i + 1).padStart(2, '0');
+    const t = document.createElement('span'); t.className = 'text-sm font-semibold'; t.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    t.textContent = it.title || ('YouTube • ' + it.id);
+    row.appendChild(n); row.appendChild(t);
+    row.addEventListener('click', () => playQueueIndex(i, true));
+    q.appendChild(row);
+  });
+}
+$('yt-play').addEventListener('click', () => submitYT(true));
+$('yt-add').addEventListener('click', () => submitYT(false));
+$('yt-url').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitYT(true); } });
+function submitYT(play) {
+  const p = parseYT($('yt-url').value);
+  if (!p) { toast('That does not look like a YouTube link.'); return; }
+  unlockAudio();
+  if (S.mediaStream) stopMedia(true);
+  $('yt-url').value = '';
+  if (p.id) queueAdd({ id: p.id, title: null }, play, true);
+  else if (p.list) { loadYTList(p.list, true); send('YT_LIST', { list: p.list }); }
+}
+function heartbeat() {
+  if (S.role === 'host' && S.connected && S.layer === 'yt' && S.ytReady) {
+    try { send('HB', { t: S.yt.getCurrentTime(), p: S.yt.getPlayerState() === 1 }); } catch(e) {}
+  }
+}
+setInterval(() => {   // detect local seeks
+  if (!S.ytReady || S.layer !== 'yt' || S.remoteLock) { S.lastT = null; return; }
+  let st, t; try { st = S.yt.getPlayerState(); t = S.yt.getCurrentTime(); } catch(e) { return; }
+  const now = Date.now();
+  if (S.lastT != null) {
+    const exp = S.lastT + (S.lastState === 1 ? (now - S.lastWall) / 1000 : 0);
+    if (Math.abs(t - exp) > 1.5) send('SEEK', { t });
+  }
+  S.lastT = t; S.lastWall = now; S.lastState = st;
+}, 500);
+
+/* ================= P2P media (PeerJS) ================= */
+function callFriend(kind, stream) {
+  if (!S.peer || !S.friendPeer || !stream) return null;
+  try { const c = S.peer.call(S.friendPeer, stream, { metadata: { kind } }); c.on('error', () => {}); return c; } catch(e) { return null; }
+}
+function onCall(call) {
+  if (call.peer !== S.friendPeer) { try { call.close(); } catch(e) {} return; }
+  const kind = (call.metadata && call.metadata.kind) || 'media';
+  call.answer();
+  if (kind === 'cam') S.inCam = call; else S.inMedia = call;
+  call.on('stream', st => { if (kind === 'cam') attachFriendCam(st); else attachFriendMedia(st); });
+  call.on('close', () => { if (kind === 'cam') { if (S.inCam === call) detachFriendCam(); } else { if (S.inMedia === call) detachFriendMedia(true); } });
+  call.on('error', () => {});
+}
+function attachFriendMedia(st) {
+  const rv = $('remote-video');
+  if (rv.srcObject !== st) rv.srcObject = st;
+  rv.muted = false; setLayer('remote');
+  $('remote-label').textContent = 'Watching ' + S.friendName + "'s stream";
+  rv.play().catch(() => toast('Tap the video to start playback'));
+  $('btn-stop-media').classList.add('hidden');
+}
+function detachFriendMedia(notify) {
+  const rv = $('remote-video'); rv.srcObject = null; S.inMedia = null;
+  if (S.layer === 'remote') setLayer('idle');
+  if (notify) toast('Stream ended');
+}
+$('remote-video').addEventListener('click', () => { const v = $('remote-video'); if (v.paused) v.play().catch(() => {}); });
+$('btn-remote-toggle').addEventListener('click', () => { send('CTRL', { a: 'toggle' }); const v = $('remote-video'); if (v.paused) v.play().catch(() => {}); });
+
+function attachFriendCam(st) {
+  const v = $('friend-cam'); if (v.srcObject !== st) v.srcObject = st;
+  v.play().catch(() => {});
+  $('bubble-friend').classList.remove('hidden'); $('f-label').textContent = S.friendName; updateFriendBadge();
+}
+function detachFriendCam() { $('friend-cam').srcObject = null; $('bubble-friend').classList.add('hidden'); S.inCam = null; }
+function updateFriendBadge() {
+  const b = $('f-badge'); const parts = [];
+  if (!S.fState.mic) parts.push('🔇'); if (!S.fState.cam) parts.push('📷✕');
+  b.textContent = parts.join(' '); b.classList.toggle('hidden', !parts.length);
+}
+
+/* ---- voice / video call ---- */
+async function startCall() {
+  if (S.camStream) return; unlockAudio();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Camera and mic need HTTPS or localhost.'); return; }
+  try {
+    S.camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch(e) {
+    try { S.camStream = await navigator.mediaDevices.getUserMedia({ audio: true }); toast('Camera unavailable — voice only'); }
+    catch(e2) { toast('Mic / camera permission was denied'); return; }
+  }
+  S.micOn = true; S.camOn = S.camStream.getVideoTracks().length > 0;
+  $('me-video').srcObject = S.camStream; $('bubble-me').classList.remove('hidden');
+  if (S.friendPeer) S.camCall = callFriend('cam', S.camStream);
+  send('CALLSTATE', { mic: S.micOn, cam: S.camOn });
+  updateCallUI();
+}
+function toggleMic() {
+  if (!S.camStream) return;
+  S.micOn = !S.micOn; S.camStream.getAudioTracks().forEach(t => t.enabled = S.micOn);
+  send('CALLSTATE', { mic: S.micOn, cam: S.camOn }); updateCallUI();
+}
+function toggleCam() {
+  if (!S.camStream || !S.camStream.getVideoTracks().length) { toast('No camera available'); return; }
+  S.camOn = !S.camOn; S.camStream.getVideoTracks().forEach(t => t.enabled = S.camOn);
+  send('CALLSTATE', { mic: S.micOn, cam: S.camOn }); updateCallUI();
+}
+function endCall() {
+  if (S.camStream) S.camStream.getTracks().forEach(t => t.stop());
+  try { if (S.camCall) S.camCall.close(); } catch(e) {}
+  S.camStream = null; S.camCall = null; $('me-video').srcObject = null; $('bubble-me').classList.add('hidden');
+  send('CALLSTATE', { mic: false, cam: false });
+  updateCallUI();
+}
+function updateCallUI() {
+  const on = !!S.camStream;
+  $('b-call').classList.toggle('hidden', on);
+  ['b-mic', 'b-cam', 'b-end'].forEach(id => $(id).classList.toggle('hidden', !on));
+  ico($('b-mic'), S.micOn ? 'mic' : 'mic-off'); $('b-mic').classList.toggle('off', !S.micOn);
+  ico($('b-cam'), S.camOn ? 'video' : 'video-off'); $('b-cam').classList.toggle('off', !S.camOn);
+  const mb = $('m-badge'); const parts = [];
+  if (on && !S.micOn) parts.push('🔇'); if (on && !S.camOn) parts.push('📷✕');
+  mb.textContent = parts.join(' '); mb.classList.toggle('hidden', !parts.length);
+}
+$('b-call').addEventListener('click', startCall);
+$('b-mic').addEventListener('click', toggleMic);
+$('b-cam').addEventListener('click', toggleCam);
+$('b-end').addEventListener('click', endCall);
+
+/* ---- draggable bubbles ---- */
+function makeDraggable(el) {
+  let drag = false, sx = 0, sy = 0, ox = 0, oy = 0;
+  el.addEventListener('pointerdown', e => {
+    drag = true; const r = el.getBoundingClientRect(), pr = stageEl.getBoundingClientRect();
+    ox = r.left - pr.left; oy = r.top - pr.top; sx = e.clientX; sy = e.clientY;
+    el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.left = ox + 'px'; el.style.top = oy + 'px';
+    try { el.setPointerCapture(e.pointerId); } catch(x) {}
+  });
+  el.addEventListener('pointermove', e => {
+    if (!drag) return; const pr = stageEl.getBoundingClientRect();
+    let x = ox + e.clientX - sx, y = oy + e.clientY - sy;
+    x = Math.max(0, Math.min(pr.width - el.offsetWidth, x)); y = Math.max(0, Math.min(pr.height - el.offsetHeight, y));
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+  });
+  ['pointerup', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => { drag = false; }));
+}
+makeDraggable($('bubble-me')); makeDraggable($('bubble-friend'));
+
+/* ---- local file (drag & drop / picker) ---- */
+function stopMedia(notify) {
+  if (S.mediaStream) { try { if (!S.mediaIsFile) S.mediaStream.getTracks().forEach(t => t.stop()); } catch(e) {} }
+  try { if (S.mediaCall) S.mediaCall.close(); } catch(e) {}
+  const had = !!S.mediaStream;
+  S.mediaStream = null; S.mediaCall = null;
+  const lv = $('local-video'); lv.onloadedmetadata = null; lv.onplaying = null;
+  try { lv.pause(); } catch(e) {} lv.removeAttribute('src'); lv.srcObject = null; try { lv.load(); } catch(e) {}
+  if (S.localURL) { URL.revokeObjectURL(S.localURL); S.localURL = null; }
+  S.mediaIsFile = false;
+  $('audio-art').classList.add('hidden');
+  if (notify && had) send('MEDIA_STOP');
+  if (S.layer === 'local') setLayer('idle');
+  $('btn-stop-media').classList.add('hidden');
+}
+function loadLocalFile(file) {
+  if (!file) return; unlockAudio();
+  const isAudio = /^audio\//.test(file.type) || /\.(mp3|wav|m4a|ogg)$/i.test(file.name);
+  if (!(/^(video|audio)\//.test(file.type) || /\.(mp4|webm|mkv|mp3|wav|m4a|ogg|mov|m4v)$/i.test(file.name))) { toast('Unsupported file type'); return; }
+  stopMedia(true);
+  S.mediaIsFile = true;
+  S.localURL = URL.createObjectURL(file);
+  const lv = $('local-video'); lv.muted = false; lv.controls = true; lv.src = S.localURL;
+  setLayer('local');
+  $('audio-art').classList.toggle('hidden', !isAudio);
+  const start = () => {
+    if (S.mediaStream) return;
+    let st = null;
+    try { st = lv.captureStream ? lv.captureStream() : (lv.mozCaptureStream ? lv.mozCaptureStream() : null); } catch(e) { st = null; }
+    if (!st) { toast('This browser cannot stream local files. Use desktop Chrome, Edge or Firefox.'); return; }
+    if (!st.getTracks().length) return;
+    S.mediaStream = st; S.mediaCall = callFriend('media', st);
+    $('btn-stop-media').classList.remove('hidden');
+    if (!S.friendPeer) toast('Waiting for your friend — they will receive the stream when they join.');
+  };
+  lv.onloadedmetadata = start; lv.onplaying = start;
+  lv.load();
+  toast('Loaded “' + file.name.slice(0, 40) + '” — press play to start sharing');
+}
+$('file-input').addEventListener('change', e => { loadLocalFile(e.target.files[0]); e.target.value = ''; });
+['dragenter', 'dragover'].forEach(ev => {
+  document.addEventListener(ev, e => { e.preventDefault(); if (S.role) { $('drop-hint').classList.remove('hidden'); $('drop-zone').classList.add('drag'); } });
+});
+['dragleave', 'drop'].forEach(ev => {
+  document.addEventListener(ev, e => { e.preventDefault(); if (ev === 'drop' || !e.relatedTarget) { $('drop-hint').classList.add('hidden'); $('drop-zone').classList.remove('drag'); } });
+});
+document.addEventListener('drop', e => {
+  e.preventDefault(); if (!S.role) return;
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadLocalFile(f);
+});
+
+/* ---- share app tab ---- */
+function canShareTab() {
+  return !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+}
+function setupCanShare() { if (!canShareTab()) $('tab-share').classList.add('hidden'); }
+async function startShare() {
+  if (!canShareTab()) { toast('Tab sharing is not supported on this device.'); return; }
+  unlockAudio();
+  let st; try { st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }); } catch(e) { return; }
+  stopMedia(true);
+  S.mediaIsFile = false; S.mediaStream = st;
+  const lv = $('local-video'); lv.srcObject = st; lv.muted = true; lv.controls = false;
+  setLayer('local'); lv.play().catch(() => {});
+  S.mediaCall = callFriend('media', st);
+  $('btn-stop-media').classList.remove('hidden');
+  st.getVideoTracks()[0].addEventListener('ended', () => { stopMedia(true); toast('Sharing stopped'); });
+  if (!st.getAudioTracks().length) toast('No audio captured — tick “Share tab audio” in the picker.');
+}
+$('btn-share').addEventListener('click', startShare);
+$('btn-stop-media').addEventListener('click', () => stopMedia(true));
+
+/* ================= source tabs ================= */
+document.querySelectorAll('[data-src]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-src]').forEach(x => x.classList.toggle('active', x === b));
+  ['yt', 'file', 'share'].forEach(n => $('src-' + n).classList.toggle('hidden', n !== b.dataset.src));
+}));
+
+/* ================= room card ================= */
+let pinShown = false;
+$('btn-pin-eye').addEventListener('click', () => {
+  pinShown = !pinShown; $('room-pin').textContent = pinShown ? S.pin : '••••';
+  ico($('btn-pin-eye'), pinShown ? 'eye-off' : 'eye');
+});
+$('btn-invite').addEventListener('click', async () => {
+  const link = location.href.split('#')[0] + '#r=' + S.roomId;
+  const text = 'Join my private DuoCinema room 🎬\nLink: ' + link + '\nRoom ID: ' + S.roomId + '\nPIN: ' + S.pin;
+  try { await navigator.clipboard.writeText(text); toast('Invite copied — send it privately'); }
+  catch(e) { window.prompt('Copy your invite:', text); }
+});
+$('btn-leave').addEventListener('click', async () => {
+  if (!confirm('Leave the room?')) return;
+  try { await send('BYE'); } catch(e) {}
+  setTimeout(() => hardReset(''), 200);
+});
+window.addEventListener('pagehide', () => { try { send('BYE'); } catch(e) {} });
+
+/* ================= init ================= */
+renderQueue();
+refreshIcons();
+</script>
+</body>
+</html>
