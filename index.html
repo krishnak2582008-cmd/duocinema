@@ -96,6 +96,9 @@
   }
   .ebtn:hover { transform:scale(1.18); }
   .ebtn:active { transform:scale(.9); }
+  #emoji-col::-webkit-scrollbar { display:none; }
+  .ebtn { flex:none; }
+  @media (max-width:640px) { .ebtn { width:34px; height:34px; font-size:17px; } #emoji-col { width:38px !important; } }
   .tab {
     padding:.5rem .95rem; border-radius:999px; font-weight:700; font-size:13px; color:var(--muted); cursor:pointer;
     background:rgba(255,255,255,.05); border:1px solid transparent; display:inline-flex; align-items:center; gap:6px;
@@ -331,12 +334,21 @@
           </div>
 
           <!-- emoji reactions -->
-          <div id="emoji-col" class="ov" style="right:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px">
-            <button class="ebtn" data-e="❤️" title="1">❤️</button>
-            <button class="ebtn" data-e="😂" title="2">😂</button>
-            <button class="ebtn" data-e="🔥" title="3">🔥</button>
-            <button class="ebtn" data-e="😱" title="4">😱</button>
-            <button class="ebtn" data-e="👏" title="5">👏</button>
+          <div id="emoji-col" class="ov" style="right:8px;top:54px;bottom:54px;width:46px;overflow-y:auto;scrollbar-width:none">
+            <div style="display:flex;flex-direction:column;gap:6px;align-items:center;margin:auto 0">
+              <button class="ebtn" data-e="❤️" title="1">❤️</button>
+              <button class="ebtn" data-e="😂" title="2">😂</button>
+              <button class="ebtn" data-e="🔥" title="3">🔥</button>
+              <button class="ebtn" data-e="😱" title="4">😱</button>
+              <button class="ebtn" data-e="👏" title="5">👏</button>
+              <button class="ebtn" data-e="❤️‍🩹" title="6">❤️‍🩹</button>
+              <button class="ebtn" data-e="✨" title="7">✨</button>
+              <button class="ebtn" data-e="😍">😍</button>
+              <button class="ebtn" data-e="🥹">🥹</button>
+              <button class="ebtn" data-e="🎉">🎉</button>
+              <button class="ebtn" data-e="👀">👀</button>
+              <button class="ebtn" data-e="😭">😭</button>
+            </div>
           </div>
 
           <!-- camera bubbles -->
@@ -403,7 +415,7 @@
 
         <div class="flex items-center justify-between flex-wrap gap-2">
           <button id="btn-stop-media" class="btn hidden"><i data-lucide="square" class="w-4 h-4"></i>Stop streaming</button>
-          <span class="muted text-xs">Keys: 1-5 reactions • F fullscreen • Enter quick reply</span>
+          <span class="muted text-xs">Keys: 1-7 reactions • F fullscreen • Enter quick reply</span>
         </div>
       </div>
     </section>
@@ -453,7 +465,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_RDS3qqXSmYq9z5X0Yuqk4Q_metgXkxf";
 
 /* ================= helpers ================= */
 const $ = id => document.getElementById(id);
-const EMOJIS = ['❤️','😂','🔥','😱','👏'];
+const EMOJIS = ['❤️','😂','🔥','😱','👏','❤️‍🩹','✨'];
 const rndInt = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const rndStr = (n, set) => Array.from({length:n}, () => set[rndInt(set.length)]).join('');
 const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -470,7 +482,7 @@ const S = {
   role:null, roomId:null, pin:null, name:'', key:null, sb:null, channel:null,
   peer:null, peerId:null, friendPeer:null, friendUid:null, friendName:'Friend', guestToken:null,
   welcomed:false, connected:false, lastSeen:0,
-  queue:[], qi:-1, layer:'idle',
+  queue:[], rev:0, cur:null, adNow:false, playedOnce:false, wantPlay:false, lastCmd:0, owd:120, owdSet:false, layer:'idle',
   yt:null, ytReady:false, pending:null, remoteLock:false, lockTimer:null, lastT:null, lastWall:0, lastState:-1,
   camStream:null, camCall:null, micOn:true, camOn:true, mediaStream:null, mediaCall:null, inCam:null, inMedia:null,
   localURL:null, isFS:false, pseudo:false, floatOn:false, quickTimer:null, ac:null, nudgeCool:false, fState:{mic:true,cam:true}
@@ -646,8 +658,8 @@ async function enterRoom(role) {
   updateStatus(); refreshIcons();
   setupCanShare();
   if (role === 'guest') startHello();
-  setInterval(() => { send('PING'); updateStatus(); }, 5000);
-  setInterval(heartbeat, 4000);
+  setInterval(() => { if (S.role === 'guest' && S.welcomed) send('PING', { ts: Date.now(), owd: S.owd }); updateStatus(); }, 6000);
+  setInterval(heartbeat, 3000);
 }
 
 function startHello() {
@@ -663,7 +675,9 @@ function startHello() {
 }
 
 /* ================= incoming messages ================= */
-async function onMsg(payload) {
+let inbox = Promise.resolve();
+function onMsg(payload) { inbox = inbox.then(() => processMsg(payload)).catch(() => {}); }
+async function processMsg(payload) {
   if (!S.key || !payload) return;
   let m; try { m = await decObj(payload); } catch(e) { return; }   // wrong PIN / tampered => silently dropped
   if (!m || m.from === S.uid) return;
@@ -691,40 +705,62 @@ function handle(t, d, from) {
     case 'WELCOME':
       if (d.to !== S.token || S.welcomed) return;
       S.welcomed = true; S.friendUid = from; S.friendPeer = d.peer; S.friendName = d.name || 'Host';
-      return onFriendConnected();
+      onFriendConnected(); send('PING', { ts: Date.now(), owd: S.owd }); return;
     case 'LOCKED':
       if (d.to === S.token) hardReset('This room is already full — it is locked to 2 people.');
       return;
-    case 'PING': updateStatus(); return;
+    case 'PING':
+      if (typeof d.owd === 'number') S.owd = d.owd;
+      send('PONG', { ts: d.ts }); updateStatus(); return;
+    case 'PONG':
+      if (d.ts) {
+        const rtt = Date.now() - d.ts;
+        if (rtt >= 0 && rtt < 5000) { S.owd = S.owdSet ? S.owd * 0.6 + (rtt / 2) * 0.4 : rtt / 2; S.owdSet = true; }
+      }
+      updateStatus(); return;
     case 'BYE': S.lastSeen = 0; updateStatus(); sysMsg(S.friendName + ' left.'); return;
     case 'CHAT': addChat(d.name || S.friendName, d.text, false); floatCard(d.name || S.friendName, d.text); return;
     case 'EMOJI': launchEmoji(d.e); return;
     case 'NUDGE': onNudge(); return;
     case 'CALLSTATE': S.fState = { mic: !!d.mic, cam: !!d.cam }; updateFriendBadge(); return;
     case 'STATE': return onState(d);
-    case 'YT_LOAD': stopLocalPlayback(); loadYT(d.id, d.start || 0); return;
-    case 'YT_LIST': stopLocalPlayback(); loadYTList(d.list); return;
-    case 'Q_ADD': stopLocalPlayback(); queueAdd({ id: d.id, title: d.title || null }, !!d.play, false); return;
-    case 'Q_PLAY': stopLocalPlayback(); playQueueIndex(d.i, false); return;
+    case 'Q_ADD':
+      if (!S.queue.some(q => q.uid === d.uid)) { const it = { uid: d.uid, id: d.id, title: d.title || null }; S.queue.push(it); fillTitle(it); renderQueue(); }
+      return;
+    case 'Q_PLAY': {
+      if (!adopt(d.rev, from)) return;
+      let it = S.queue.find(q => q.uid === d.uid);
+      if (!it) { it = { uid: d.uid, id: d.id, title: d.title || null }; S.queue.push(it); fillTitle(it); }
+      leaveMediaForYT(false); loadVideoLocal(it, 0); return;
+    }
+    case 'YT_LIST':
+      if (!adopt(d.rev, from)) return;
+      leaveMediaForYT(false); loadListLocal(d.list); return;
     case 'PLAY':
-      if (S.layer !== 'yt' || !S.ytReady) return;
-      applyRemote(() => { if (Math.abs(S.yt.getCurrentTime() - d.t) > 0.6) S.yt.seekTo(d.t, true); S.yt.playVideo(); }); return;
+      if (!syncOK(d)) return;
+      S.wantPlay = true;
+      applyRemote(() => { const exp = d.t + owdSec(); if (Math.abs(S.yt.getCurrentTime() - exp) > 0.4) S.yt.seekTo(exp, true); S.yt.playVideo(); }, 1500);
+      warnIfBlocked(); return;
     case 'PAUSE':
-      if (S.layer !== 'yt' || !S.ytReady) return;
-      applyRemote(() => { S.yt.pauseVideo(); if (Math.abs(S.yt.getCurrentTime() - d.t) > 0.6) S.yt.seekTo(d.t, true); }); return;
+      if (!syncOK(d)) return;
+      S.wantPlay = false;
+      applyRemote(() => { S.yt.pauseVideo(); if (Math.abs(S.yt.getCurrentTime() - d.t) > 0.3) S.yt.seekTo(d.t, true); }, 1500);
+      return;
     case 'SEEK':
-      if (S.layer !== 'yt' || !S.ytReady) return;
-      applyRemote(() => S.yt.seekTo(d.t, true)); return;
-    case 'HB':
-      if (S.layer !== 'yt' || !S.ytReady || S.role === 'host') return;
-      applyRemote(() => {
-        const st = S.yt.getPlayerState(), cur = S.yt.getCurrentTime();
-        if (d.p && st !== 1 && st !== 3) S.yt.playVideo(); else if (!d.p && st === 1) S.yt.pauseVideo();
-        const exp = d.p ? d.t + 0.12 : d.t;
-        if (Math.abs(cur - exp) > 0.6) S.yt.seekTo(exp, true);
-      }, 450); return;
+      if (!syncOK(d)) return;
+      applyRemote(() => { const playing = S.yt.getPlayerState() === 1; S.yt.seekTo(d.t + (playing ? owdSec() : 0), true); }, 1200);
+      return;
+    case 'HB': applyPos(d, false); return;
+    case 'POS': applyPos(d, true); return;
+    case 'RESYNC':
+      if (S.layer === 'yt' && S.ytReady && S.cur && !S.adNow && d.rev === S.rev) {
+        let p = false; try { p = S.yt.getPlayerState() === 1; } catch (e) {}
+        send('POS', { rev: S.rev, t: curPos(), p });
+      }
+      return;
     case 'CTRL':
       if (d.a === 'toggle' && S.layer === 'local') { const v = $('local-video'); if (v.paused) v.play().catch(() => {}); else v.pause(); }
+      else if (d.a === 'stopmedia' && S.mediaStream) stopMedia(true);
       return;
     case 'MEDIA_STOP': detachFriendMedia(true); return;
   }
@@ -740,23 +776,26 @@ function onFriendConnected() {
   if (S.mediaStream) S.mediaCall = callFriend('media', S.mediaStream);
   if (S.role === 'host') {
     let t = 0, p = false;
-    if (S.ytReady && S.layer === 'yt') { try { t = S.yt.getCurrentTime(); p = S.yt.getPlayerState() === 1; } catch(e) {} }
-    send('STATE', { queue: S.queue.map(q => ({ id: q.id, title: q.title })), qi: S.qi, t, p, layer: S.layer });
+    if (S.ytReady && S.layer === 'yt' && S.cur) { t = curPos(); try { p = S.yt.getPlayerState() === 1; } catch (e) {} }
+    send('STATE', { queue: S.queue.map(q => ({ uid: q.uid, id: q.id, title: q.title })), cur: S.cur ? S.cur.uid : null, rev: S.rev, t, p, layer: S.layer });
   }
 }
 function onState(d) {
   if (S.role === 'host') return;
-  S.queue = (d.queue || []).map(q => ({ id: q.id, title: q.title }));
-  S.qi = typeof d.qi === 'number' ? d.qi : -1;
+  S.queue = (d.queue || []).map(q => ({ uid: q.uid, id: q.id, title: q.title }));
+  if (typeof d.rev === 'number' && d.rev > S.rev) S.rev = d.rev;
   renderQueue();
-  if (d.layer === 'yt' && S.qi >= 0 && S.queue[S.qi]) {
-    loadYT(S.queue[S.qi].id, d.t || 0);
-    if (!d.p) setTimeout(() => { if (S.ytReady) applyRemote(() => S.yt.pauseVideo()); }, 1400);
+  if (d.layer === 'yt' && d.cur) {
+    const it = S.queue.find(q => q.uid === d.cur);
+    if (it) {
+      loadVideoLocal(it, d.t || 0);
+      if (!d.p) setTimeout(() => { if (S.ytReady) applyRemote(() => S.yt.pauseVideo(), 1200); }, 2800);
+    }
   }
 }
 
 function updateStatus() {
-  const online = S.connected && (Date.now() - S.lastSeen < 16000);
+  const online = S.connected && (Date.now() - S.lastSeen < 24000);
   let cls = 'wait', msg;
   if (!S.connected) msg = S.role === 'host' ? 'Waiting for your friend to join…' : 'Connecting to the room…';
   else if (online) { cls = 'ok'; msg = S.friendName + ' connected • Room locked 🔒 (2/2)'; }
@@ -843,7 +882,7 @@ $('b-nudge').addEventListener('click', sendNudge);
 document.addEventListener('keydown', e => {
   if (!S.role || e.metaKey || e.ctrlKey || e.altKey) return;
   const tg = e.target; if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
-  const i = '12345'.indexOf(e.key);
+  const i = '1234567'.indexOf(e.key);
   if (i > -1) sendEmoji(EMOJIS[i]);
   else if (e.key === 'f' || e.key === 'F') toggleFS();
   else if (e.key === 'Enter') { e.preventDefault(); showQuick(true); }
@@ -888,11 +927,16 @@ function setLayer(name) {
   ['idle', 'yt', 'local', 'remote'].forEach(n => $('layer-' + n).classList.toggle('hidden', n !== name));
   if (name !== 'yt' && S.ytReady) { try { applyRemote(() => S.yt.pauseVideo(), 600); } catch(e) {} }
   if (name !== 'local') { try { $('local-video').pause(); } catch(e) {} }
-  const streaming = !!S.mediaStream;
-  $('btn-stop-media').classList.toggle('hidden', !streaming);
+  if (name !== 'remote') { try { $('remote-video').pause(); } catch(e) {} }
+  $('btn-stop-media').classList.toggle('hidden', !S.mediaStream);
 }
-function stopLocalPlayback() { /* leaving local/remote layers when the friend starts YouTube */
-  if (S.layer === 'local' || S.layer === 'remote') { if (S.mediaStream) stopMedia(true); }
+/* Called when YouTube takes over from a stream (ours or the friend's). */
+function leaveMediaForYT(initiator) {
+  if (S.mediaStream) stopMedia(true);
+  if (S.layer === 'remote') {
+    if (initiator) send('CTRL', { a: 'stopmedia' });
+    detachFriendMedia(false);
+  }
 }
 
 /* ================= YouTube ================= */
@@ -923,7 +967,10 @@ function initYT() {
     width: '100%', height: '100%',
     playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1 },
     events: {
-      onReady: () => { S.ytReady = true; if (S.pending) { const p = S.pending; S.pending = null; if (p.list) loadYTList(p.list, true); else loadYT(p.id, p.start); } },
+      onReady: () => {
+        S.ytReady = true;
+        if (S.pending) { const p = S.pending; S.pending = null; if (p.list) loadListLocal(p.list); else loadVideoLocal(p.item, p.start); }
+      },
       onStateChange: onYTState,
       onError: () => toast('YouTube could not play that video (embedding may be disabled).')
     }
@@ -933,52 +980,102 @@ function initYT() {
   const iv = setInterval(() => { if (window.YT && YT.Player) { clearInterval(iv); initYT(); } }, 200);
 })();
 
+const uidGen = () => rndStr(8, 'abcdefghijklmnopqrstuvwxyz0123456789');
 function applyRemote(fn, ms) {
   S.remoteLock = true; clearTimeout(S.lockTimer);
   try { fn(); } catch(e) { console.warn(e); }
   S.lockTimer = setTimeout(() => { S.remoteLock = false; }, ms || 900);
 }
+function curPos() { try { return S.yt.getCurrentTime(); } catch(e) { return 0; } }
+function owdSec() { return Math.max(0, Math.min((S.owd || 0) / 1000, 1.5)); }
+function markCmd() { S.lastCmd = Date.now(); }
+function adopt(rev, from) { if (rev > S.rev || (rev === S.rev && from > S.uid)) { S.rev = rev; return true; } return false; }
+function syncOK(d) { return S.layer === 'yt' && S.ytReady && S.cur && !S.adNow && d.rev === S.rev; }
+function fillTitle(it) { if (!it.title) fetchTitle(it.id).then(t => { if (t) { it.title = t; renderQueue(); } }); }
+function warnIfBlocked() {
+  setTimeout(() => {
+    try {
+      const st = S.yt.getPlayerState();
+      if (S.wantPlay && S.layer === 'yt' && !S.adNow && st !== 1 && st !== 3 && st !== 0) toast('Tap the video to start playback on your device');
+    } catch(e) {}
+  }, 2800);
+}
+
+/* ---- ad detection: ads are per-viewer, so they must never be synced ---- */
+function inAd() {
+  try {
+    if (!S.cur || !S.cur.id) return false;
+    const d = S.yt.getVideoData ? S.yt.getVideoData() : null;
+    const vid = d && d.video_id;
+    if (vid && vid !== S.cur.id) return true;
+    const u = S.yt.getVideoUrl ? S.yt.getVideoUrl() : '';
+    if (u && u.indexOf('v=') > -1 && u.indexOf(S.cur.id) < 0) return true;
+    const dur = S.yt.getDuration ? S.yt.getDuration() : 0;
+    if (vid === S.cur.id && dur > 0 && !S.cur.dur) S.cur.dur = dur;
+    else if (S.cur.dur > 0 && dur > 0 && !(d && d.isLive) && Math.abs(dur - S.cur.dur) > 1.5) return true;
+  } catch(e) {}
+  return false;
+}
+function checkAd() {
+  const ad = inAd();
+  if (ad === S.adNow) return false;
+  S.adNow = ad; S.lastT = null;
+  if (ad) toast('Ad on your side — sync paused until it ends');
+  else { toast('Ad finished — resyncing…'); send('RESYNC', { rev: S.rev }); }
+  return true;
+}
+
 function onYTState(e) {
+  if (!S.cur) return;
   const st = e.data;
-  if (st === 0) { if (S.role === 'host' || !S.connected) nextInQueue(); return; }
+  const changed = checkAd();
+  if (S.adNow || changed) return;
+  if (st === 1) S.playedOnce = true;
+  if (st === 0) { if (S.cur.id && (S.role === 'host' || !S.connected)) nextInQueue(); return; }
   if (S.remoteLock) return;
-  const t = S.yt.getCurrentTime();
-  if (st === 1) send('PLAY', { t });
-  else if (st === 2) send('PAUSE', { t });
+  const t = curPos();
+  if (st === 1) { markCmd(); send('PLAY', { rev: S.rev, t }); }
+  else if (st === 2 && S.playedOnce) { markCmd(); send('PAUSE', { rev: S.rev, t }); }
 }
-function loadYT(id, start) {
-  setLayer('yt');
-  if (!S.ytReady) { S.pending = { id, start: start || 0 }; return; }
-  applyRemote(() => S.yt.loadVideoById({ videoId: id, startSeconds: start || 0 }), 1800);
+
+function loadVideoLocal(item, start) {
+  S.cur = { uid: item.uid, id: item.id, list: null, dur: 0 };
+  S.playedOnce = false; S.adNow = false; S.lastT = null; S.wantPlay = true;
+  setLayer('yt'); renderQueue();
+  if (!S.ytReady) { S.pending = { item, start: start || 0 }; return; }
+  applyRemote(() => S.yt.loadVideoById({ videoId: item.id, startSeconds: start || 0 }), 2500);
 }
-function loadYTList(list, local) {
-  setLayer('yt');
+function loadListLocal(list) {
+  S.cur = { uid: null, id: null, list, dur: 0 };
+  S.playedOnce = false; S.adNow = false; S.lastT = null; S.wantPlay = true;
+  setLayer('yt'); renderQueue();
   if (!S.ytReady) { S.pending = { list }; return; }
-  applyRemote(() => S.yt.loadPlaylist({ list, listType: 'playlist', index: 0 }), 1800);
-  if (!local) return;
+  applyRemote(() => S.yt.loadPlaylist({ list, listType: 'playlist', index: 0 }), 2500);
 }
-function queueAdd(item, play, broadcast) {
-  S.queue.push(item); const idx = S.queue.length - 1;
-  if (broadcast) send('Q_ADD', { id: item.id, title: item.title, play: !!play });
-  fetchTitle(item.id).then(t => { if (t) { item.title = t; renderQueue(); } });
-  if (play || S.qi === -1) playQueueIndex(idx, false); else renderQueue();
+function playItem(item) {
+  if (!S.queue.some(q => q.uid === item.uid)) S.queue.push(item);
+  S.rev++; leaveMediaForYT(true); loadVideoLocal(item, 0);
+  send('Q_PLAY', { uid: item.uid, id: item.id, title: item.title, rev: S.rev });
 }
-function playQueueIndex(i, broadcast) {
-  if (i < 0 || i >= S.queue.length) return;
-  S.qi = i; renderQueue(); loadYT(S.queue[i].id, 0);
-  if (broadcast) send('Q_PLAY', { i });
+function playList(list) {
+  S.rev++; leaveMediaForYT(true); loadListLocal(list);
+  send('YT_LIST', { list, rev: S.rev });
 }
-function nextInQueue() { if (S.qi + 1 < S.queue.length) playQueueIndex(S.qi + 1, true); }
+function nextInQueue() {
+  if (!S.cur || !S.cur.uid) return;
+  const i = S.queue.findIndex(q => q.uid === S.cur.uid);
+  if (i >= 0 && i + 1 < S.queue.length) playItem(S.queue[i + 1]);
+}
 function renderQueue() {
   const q = $('queue'); q.innerHTML = '';
   if (!S.queue.length) { const p = document.createElement('p'); p.className = 'muted text-sm'; p.textContent = 'Nothing queued yet. Paste a link above.'; q.appendChild(p); return; }
   S.queue.forEach((it, i) => {
-    const row = document.createElement('div'); row.className = 'qitem' + (i === S.qi ? ' cur' : '');
+    const row = document.createElement('div'); row.className = 'qitem' + (S.cur && S.cur.uid === it.uid ? ' cur' : '');
     const n = document.createElement('span'); n.className = 'font-mono text-xs muted'; n.textContent = String(i + 1).padStart(2, '0');
     const t = document.createElement('span'); t.className = 'text-sm font-semibold'; t.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     t.textContent = it.title || ('YouTube • ' + it.id);
     row.appendChild(n); row.appendChild(t);
-    row.addEventListener('click', () => playQueueIndex(i, true));
+    row.addEventListener('click', () => playItem(it));
     q.appendChild(row);
   });
 }
@@ -988,24 +1085,45 @@ $('yt-url').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preven
 function submitYT(play) {
   const p = parseYT($('yt-url').value);
   if (!p) { toast('That does not look like a YouTube link.'); return; }
-  unlockAudio();
-  if (S.mediaStream) stopMedia(true);
-  $('yt-url').value = '';
-  if (p.id) queueAdd({ id: p.id, title: null }, play, true);
-  else if (p.list) { loadYTList(p.list, true); send('YT_LIST', { list: p.list }); }
+  unlockAudio(); $('yt-url').value = '';
+  if (p.id) {
+    const item = { uid: uidGen(), id: p.id, title: null };
+    fillTitle(item);
+    if (play || !S.cur || S.layer !== 'yt') playItem(item);
+    else { S.queue.push(item); send('Q_ADD', { uid: item.uid, id: item.id, title: null }); renderQueue(); toast('Added to queue'); }
+  } else if (p.list) playList(p.list);
 }
+
+/* ---- position sync (host heartbeat + resync after ads) ---- */
+function applyPos(d, forced) {
+  if (S.layer !== 'yt' || !S.ytReady || !S.cur || S.adNow || d.rev !== S.rev) return;
+  if (!forced && (S.role === 'host' || Date.now() - S.lastCmd < 2500)) return;
+  applyRemote(() => {
+    const st = S.yt.getPlayerState(), cur = S.yt.getCurrentTime();
+    const exp = d.p ? d.t + owdSec() : d.t;
+    if (d.p && st !== 1 && st !== 3) { S.wantPlay = true; S.yt.playVideo(); }
+    else if (!d.p && st === 1) { S.wantPlay = false; S.yt.pauseVideo(); }
+    if (Math.abs(cur - exp) > 0.4) S.yt.seekTo(exp, true);
+  }, forced ? 1500 : 600);
+}
+let hbTick = 0;
 function heartbeat() {
-  if (S.role === 'host' && S.connected && S.layer === 'yt' && S.ytReady) {
-    try { send('HB', { t: S.yt.getCurrentTime(), p: S.yt.getPlayerState() === 1 }); } catch(e) {}
-  }
+  if (S.role !== 'host' || !S.connected || S.layer !== 'yt' || !S.ytReady || !S.cur || S.adNow) return;
+  let playing = false; try { playing = S.yt.getPlayerState() === 1; } catch(e) { return; }
+  hbTick++;
+  if (!playing && hbTick % 3) return;      // paused: only every 9s, saves messages
+  send('HB', { rev: S.rev, t: curPos(), p: playing });
 }
-setInterval(() => {   // detect local seeks
-  if (!S.ytReady || S.layer !== 'yt' || S.remoteLock) { S.lastT = null; return; }
+setInterval(() => {   // detect local seeks + ads
+  if (!S.ytReady || S.layer !== 'yt' || !S.cur) { S.lastT = null; return; }
+  checkAd();
+  if (S.adNow || S.remoteLock) { S.lastT = null; return; }
   let st, t; try { st = S.yt.getPlayerState(); t = S.yt.getCurrentTime(); } catch(e) { return; }
+  if (st === 3) { S.lastT = null; return; }
   const now = Date.now();
   if (S.lastT != null) {
     const exp = S.lastT + (S.lastState === 1 ? (now - S.lastWall) / 1000 : 0);
-    if (Math.abs(t - exp) > 1.5) send('SEEK', { t });
+    if (Math.abs(t - exp) > 1.5) { markCmd(); send('SEEK', { rev: S.rev, t }); }
   }
   S.lastT = t; S.lastWall = now; S.lastState = st;
 }, 500);
